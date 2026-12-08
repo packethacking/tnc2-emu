@@ -756,6 +756,10 @@ fn q3_lost_ua_connecting() {
                 h.run_until_quiet(30.0, 300.0);
                 let k = kinds(&h, from);
                 assert_eq!(k, vec!["SABM C P"; 10]);
+                // indicative only: T1 plus channel access, loose bounds
+                let t: Vec<u64> = h.to_me_since(from).iter().map(|(t, _)| *t).collect();
+                let (lo, hi) = if fw == Fw::Tapr { (2900, 7000) } else { (5500, 11000) };
+                assert!(t.windows(2).all(|w| (lo..hi).contains(&(w[1] - w[0]))), "{t:?}");
                 let con = h.console_since(cfrom);
                 match fw {
                     Fw::Tapr => assert!(con.contains("*** retry count exceeded\r\n*** DISCONNECTED")),
@@ -971,7 +975,15 @@ fn q6_sequence_errors() {
                 }
             }
             h.note("script now stays silent");
-            h.run_until_quiet(40.0, 400.0);
+            if fw == Fw::Tapr && v.starts_with("nr-in-") {
+                // longer than T3 (CHECK 12 = 120 s), with a line typed half
+                // way: does anything ever go out?
+                h.run_for(200.0);
+                h.type_("still there?\r");
+                h.run_for(200.0);
+            } else {
+                h.run_until_quiet(40.0, 400.0);
+            }
             h.note("script polls: is the link still up?");
             let vr = h.read_vr(0);
             h.run_for(5.0);

@@ -27,16 +27,19 @@ on the TNC's console; CON< console output, a line at a time (console.txt has the
     2.950 PRB> G9PRB>G9TAP <RR nr=5 C P>
                 8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 b1
     2.950 ---- script now stays silent
-   42.954 ---- script polls: is the link still up?
-   42.954 PRB> G9PRB>G9TAP <RR nr=0 C P>
+  202.970 KEY> "still there?\r"
+  202.980 CON< "still there?\r\n"
+  402.990 ---- script polls: is the link still up?
+  402.990 PRB> G9PRB>G9TAP <RR nr=0 C P>
                 8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 11
-   52.955 ---- console: what state does the TNC think the link is in?
-   52.955 KEY> "<03>"
-   52.965 CON< "cmd:"
-   52.975 KEY> "CONNECT\r"
-   52.985 CON< "CONNECT\r\n"
-   53.065 CON< "Link state is: FRMR in progress\r\ncmd:"
-   53.095 ---- console: the user disconnects
-   53.095 KEY> "DISCONNECT\r"
-   53.105 CON< "DISCONNECT\r\n"
-   53.215 CON< "*** retry count exceeded\r\n*** DISCONNECTED<00>\r\ncmd:"
+  412.991 ---- console: what state does the TNC think the link is in?
+  412.991 KEY> "<03>"
+  413.001 CON< "cmd:"
+  413.001 KEY> "CONNECT\r"
+  413.011 CON< "CONNECT\r\nLink state is: FRMR in progress\r\ncmd:"
+  413.121 ---- console: the user disconnects
+  413.121 KEY> "DISCONNECT\r"
+  413.131 CON< "DISCONNECT\r\n*** retry count exceeded\r\n*** DISCONNECTED<00>\r\n"
+  413.281 CON< "cmd:"
+  413.811 TNC> G9TAP>CQ <UI R> pid=f0 len=13 "still there?\r"
+                86 a2 40 40 40 40 60 8e 72 a8 82 a0 40 e1 03 f0 73 74 69 6c 6c 20 74 68 65 72 65 3f 0d
