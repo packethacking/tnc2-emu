@@ -6,7 +6,8 @@
 //! rate), the receiver is fed whole frames and hands them to the CPU one
 //! character at a time with the status the real chip would give.
 //!
-//! See docs/hardware.md for how TheNet X1J drives this chip.
+//! See docs/hardware.md for how TheNet X1J and the TAPR firmware drive
+//! this chip.
 
 use crate::{Diags, Event};
 use alloc::collections::VecDeque;
@@ -152,6 +153,11 @@ impl Channel {
 
     fn tx_enabled(&self) -> bool {
         self.wr[5] & 0x08 != 0
+    }
+
+    /// Send break (WR5 bit 4): the transmit line is held at space.
+    fn send_break(&self) -> bool {
+        self.wr[5] & 0x10 != 0
     }
 
     /// RTS output (WR5 bit 1).
@@ -424,8 +430,8 @@ impl Channel {
                 t = t.min(self.next_rx_at);
             } else if let Some(d) = self.rx_dcd_off_at {
                 t = t.min(d);
-            } else if !self.rx_frames.is_empty() && !self.tx_clock_on && !self.rts() {
-                // a frame waiting and the radio not transmitting
+            } else if !self.rx_frames.is_empty() && !self.rts() {
+                // a frame waiting and the radio not keyed
                 return 0;
             }
         } else if !self.rx_avail && !self.rx_bytes.is_empty() {
@@ -451,8 +457,24 @@ impl Channel {
         while self.tx_clock_on && now >= self.next_tx_at {
             // character boundary
             if let Some(b) = self.tx_buf.take() {
-                if self.in_frame {
-                    self.frame.push(b);
+                if self.send_break() {
+                    // the line is held at space: the character is clocked
+                    // through but never reaches the wire
+                    self.in_frame = false;
+                    self.frame.clear();
+                } else {
+                    if !self.in_frame && self.shifter == Shifter::Idle && self.eom_armed {
+                        // A character after flags, with the EOM latch
+                        // reset, opens a frame even without a "reset Tx
+                        // CRC": the CRC generator starts afresh after the
+                        // flag. TAPR's firmware relies on this (see
+                        // docs/hardware.md).
+                        self.in_frame = true;
+                        self.frame.clear();
+                    }
+                    if self.in_frame {
+                        self.frame.push(b);
+                    }
                 }
                 self.shifter = Shifter::Data;
                 self.tx_buffer_emptied();
@@ -461,10 +483,12 @@ impl Channel {
                     Shifter::Data => {
                         // underrun
                         if self.eom_armed {
-                            if self.in_frame {
+                            // a CRC with no data before it is no frame
+                            if self.in_frame && !self.frame.is_empty() {
                                 let f = core::mem::take(&mut self.frame);
                                 self.tx_frames.push_back(f);
                             }
+                            self.frame.clear();
                             self.in_frame = false;
                             self.eom_armed = false;
                             self.shifter = Shifter::Crc(2);
@@ -513,7 +537,10 @@ impl Channel {
         }
         if self.is_sdlc() {
             if self.rx_stream.is_empty() {
-                let busy = self.tx_clock_on || self.rts();
+                // RTS keys the radio (PTT). The transmitter may be left
+                // enabled with RTS off, sending flags to an unkeyed radio,
+                // as TAPR's firmware does.
+                let busy = self.rts();
                 if let Some(t) = self.rx_dcd_off_at {
                     if now < t {
                         return;
@@ -526,7 +553,7 @@ impl Channel {
                         return;
                     }
                 }
-                // a simplex radio does not hear while it transmits
+                // a simplex radio does not hear while it is keyed
                 if busy {
                     return;
                 }
@@ -615,6 +642,24 @@ impl fmt::Display for DebugState<'_> {
 pub struct Sio {
     pub a: Channel,
     pub b: Channel,
+    /// Interrupt under service latches, one bit per daisy chain level
+    /// (`level`): set when the CPU acknowledges that level's interrupt,
+    /// cleared by RETI (or WR0A "return from interrupt"). While a level is
+    /// under service the SIO asks for no interrupt at that level or below
+    /// (UM0081, "Interrupt Daisy Chain").
+    ius: u8,
+}
+
+/// Daisy chain level of a pending source, 0 the highest: channel A
+/// receive, transmit, external/status, then the same for channel B. Receive
+/// character and special receive share a level.
+fn level(ch: usize, s: Src) -> u8 {
+    let l = match s {
+        Src::RxSpecial | Src::RxChar => 0,
+        Src::Tx => 1,
+        Src::Ext => 2,
+    };
+    l + 3 * ch as u8
 }
 
 impl Sio {
@@ -622,12 +667,17 @@ impl Sio {
         Sio {
             a: Channel::new('A', a_char_cycles),
             b: Channel::new('B', b_char_cycles),
+            ius: 0,
         }
     }
 
     /// Port offset: bit 0 selects control (1) or data (0), bit 1 selects
-    /// channel B (1) or A (0). This matches TheNet's use of ports 0 to 3.
+    /// channel B (1) or A (0), as address lines A0 and A1 do on the board.
     pub fn write(&mut self, port: u8, v: u8, now: u64, diag: &mut Diags) {
+        if port & 3 == 1 && self.a.ptr == 0 && v & 0x38 == 0x38 {
+            // WR0A command 7, return from interrupt: the same as RETI
+            self.reti();
+        }
         let ch = if port & 2 != 0 { &mut self.b } else { &mut self.a };
         if port & 1 != 0 {
             ch.write_ctrl(v, now, diag);
@@ -667,8 +717,33 @@ impl Sio {
         self.b.check_ext();
     }
 
+    /// The highest priority pending source and its daisy chain level.
+    fn highest(&self) -> Option<(usize, Src, u8)> {
+        if let Some(s) = self.a.pending() {
+            return Some((0, s, level(0, s)));
+        }
+        self.b.pending().map(|s| (1, s, level(1, s)))
+    }
+
+    /// INT asserted: a source is pending above every level under service.
     pub fn int_active(&self) -> bool {
-        self.a.pending().is_some() || self.b.pending().is_some()
+        // levels under service block themselves and everything below
+        let blocked_from = self.ius.trailing_zeros() as u8;
+        self.highest().is_some_and(|(_, _, l)| l < blocked_from)
+    }
+
+    /// Interrupt acknowledge: the vector, and the source's level goes under
+    /// service.
+    pub fn acknowledge(&mut self) -> u8 {
+        if let Some((_, _, l)) = self.highest() {
+            self.ius |= 1 << l;
+        }
+        self.vector()
+    }
+
+    /// RETI seen on the bus: the highest level under service is done.
+    pub fn reti(&mut self) {
+        self.ius &= self.ius.wrapping_sub(1);
     }
 
     /// Interrupt vector, with "status affects vector" (WR1B bit 2) applied.
@@ -812,6 +887,106 @@ mod tests {
         c.write_data(0x42, 10); // waits in the buffer
         c.write_ctrl(0x08, 20, &mut d);
         assert_eq!(c.tx_buf, Some(0x42));
+    }
+
+    /// An acknowledged interrupt is under service: the SIO holds INT off
+    /// for that level and below until RETI, even with the source still
+    /// pending and the CPU's interrupts enabled (TAPR re-enables them early
+    /// in its handlers). A higher level still gets through.
+    #[test]
+    fn interrupt_under_service_until_reti() {
+        let mut d = Diags::new();
+        let mut s = Sio::new(100, 100);
+        for (r, v) in [(1, 0x05), (2, 0x00)] {
+            s.write(3, r, 0, &mut d);
+            s.write(3, v, 0, &mut d);
+        }
+        s.write(1, 1, 0, &mut d);
+        s.write(1, 0x01, 0, &mut d); // A ext interrupts on
+        s.b.dcd = true;
+        s.set_ext();
+        assert!(s.int_active());
+        assert_eq!(s.acknowledge(), 1 << 1); // B ext/status
+        assert!(!s.int_active(), "same level held off while under service");
+        s.a.dcd = true;
+        s.set_ext();
+        assert!(s.int_active(), "a higher level nests");
+        assert_eq!(s.acknowledge(), 5 << 1);
+        assert!(!s.int_active());
+        s.write(1, 0x10, 0, &mut d); // reset ext/status interrupts
+        s.reti(); // A ext done; B ext still pending but still under service
+        assert!(!s.int_active());
+        s.reti();
+        assert!(s.int_active(), "still pending after RETI: asks again");
+        s.write(3, 0x10, 0, &mut d);
+        assert!(!s.int_active());
+    }
+
+    /// TAPR's transmit: TXDELAY as characters clocked out under send break
+    /// (none of them on the air), a "reset Tx CRC" that ends in an empty
+    /// CRC (no frame), then the frame written after the flag with only the
+    /// EOM latch reset. The frame is exactly the bytes written after the
+    /// flag.
+    #[test]
+    fn tapr_style_frame_after_break_and_empty_crc() {
+        let (mut c, mut d) = sdlc();
+        let mut t = 0;
+        let tick = |c: &mut Channel, d: &mut Diags, t: &mut u64| {
+            *t += 100;
+            c.run(*t, d);
+        };
+        c.write_ctrl(5, t, &mut d);
+        c.write_ctrl(0xfb, t, &mut d); // break on
+        for n in (0..4).rev() {
+            c.write_data(n, t);
+            tick(&mut c, &mut d, &mut t);
+        }
+        c.write_ctrl(5, t, &mut d);
+        c.write_ctrl(0xeb, t, &mut d); // break off
+        c.write_ctrl(0x80, t, &mut d);
+        c.write_ctrl(0xc0, t, &mut d);
+        for _ in 0..5 {
+            tick(&mut c, &mut d, &mut t);
+        }
+        assert!(c.tx_frames.is_empty(), "{:?}", c.tx_frames);
+        assert_eq!(c.shifter, Shifter::Idle);
+        c.write_data(0x41, t);
+        c.write_ctrl(0xc0, t, &mut d);
+        for b in [0x42, 0x43] {
+            tick(&mut c, &mut d, &mut t);
+            c.write_data(b, t);
+        }
+        for _ in 0..5 {
+            tick(&mut c, &mut d, &mut t);
+        }
+        assert_eq!(c.tx_frames.pop_front(), Some(alloc::vec![0x41, 0x42, 0x43]));
+        // padding written after the CRC, latch not reset: no frame
+        c.write_data(0x00, t);
+        for _ in 0..5 {
+            tick(&mut c, &mut d, &mut t);
+        }
+        assert!(c.tx_frames.is_empty());
+    }
+
+    /// The transmitter left enabled with RTS off is an unkeyed radio: it
+    /// still hears frames.
+    #[test]
+    fn receives_with_transmitter_enabled_and_rts_off() {
+        let (mut c, mut d) = sdlc();
+        c.write_ctrl(3, 0, &mut d);
+        c.write_ctrl(0xd9, 0, &mut d);
+        c.write_ctrl(5, 0, &mut d);
+        c.write_ctrl(0xe9, 0, &mut d); // Tx enabled, RTS off
+        c.rx_frames.push_back(alloc::vec![1, 2, 3]);
+        c.run(10, &mut d);
+        assert!(c.dcd);
+        c.run(1000, &mut d);
+        assert!(c.rx_avail);
+        c.write_ctrl(5, 1000, &mut d);
+        c.write_ctrl(0xeb, 1000, &mut d); // keyed: hears nothing more
+        c.rx_frames.push_back(alloc::vec![4]);
+        c.run(5000, &mut d);
+        assert_eq!(c.rx_frames.len(), 1);
     }
 
     /// `next_event` is never late: running the channel at any cycle before

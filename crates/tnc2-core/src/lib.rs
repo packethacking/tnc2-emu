@@ -1,4 +1,5 @@
-//! tnc2-core: the TAPR TNC-2 board that runs TheNet X1J, with no I/O.
+//! tnc2-core: the TAPR TNC-2 board that runs TheNet X1J and the TAPR
+//! firmware, with no I/O.
 //!
 //! The board is the Z80, the bank switched 27512 EPROM, 32 KB of RAM, the
 //! Z80 SIO and the 600 Hz time base on SYNCB. The host owns everything
@@ -312,7 +313,11 @@ impl Z80Bus for Bus {
         let p = port as u8;
         self.now += 4;
         match p {
-            0..=3 => {
+            // A5 drives the SIO /CE, A0 C/D and A1 B/A; nothing else is
+            // decoded, so the SIO answers at every port with A5 low.
+            // TheNet uses 0x00 to 0x03, TAPR 0xDC to 0xDF.
+            _ if p & 0x20 == 0 => {
+                let p = p & 3;
                 self.sio.run(self.cycles(), &mut self.diags);
                 let v = self.sio.read(p);
                 self.sio_accessed();
@@ -335,7 +340,8 @@ impl Z80Bus for Bus {
         let p = port as u8;
         self.now += 4;
         match p {
-            0..=3 => {
+            _ if p & 0x20 == 0 => {
+                let p = p & 3;
                 let now = self.cycles();
                 self.sio.run(now, &mut self.diags);
                 self.sio.write(p, data, now, &mut self.diags);
@@ -349,9 +355,16 @@ impl Z80Bus for Bus {
         }
     }
     fn read_interrupt(&mut self) -> u8 {
-        self.sio.vector()
+        let v = self.sio.acknowledge();
+        self.sio_accessed();
+        v
     }
-    fn reti(&mut self) {}
+    fn reti(&mut self) {
+        // The SIO decodes RETI (ED 4D) as the CPU fetches it and clears
+        // its highest interrupt under service.
+        self.sio.reti();
+        self.sio_accessed();
+    }
     fn halt(&mut self, _halted: bool) {}
     fn int_active(&self) -> bool {
         self.int_line
@@ -634,6 +647,7 @@ impl Board {
     }
 
     /// Which EPROM half is mapped in: 0 lower (THENET1), 1 upper (THENET2).
+    /// A single 32 KB image (TAPR) is the same in both.
     pub fn bank(&self) -> usize {
         self.bus.bank()
     }
