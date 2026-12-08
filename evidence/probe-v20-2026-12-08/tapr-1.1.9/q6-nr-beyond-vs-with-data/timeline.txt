@@ -1,0 +1,86 @@
+probe q6-nr-beyond-vs-with-data on tapr-1.1.9
+script callsign G9PRB; TNC callsign G9TAP
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.160 CON< "|J\r\n\r\n\r\n"
+    0.170 CON< "bbRAM loaded with defaults<07>\r\n  |A\r\n\r\n\r\nTucson Amateur Packet Radio TNC-2\r\nAX.25 Level 2 Version 2.0 + BLP Host Mode 1.0\r\nRelease 1.1.9 12/26/94 - 32K RAM\r\nChecksum $2D\r\ncmd:"
+    0.690 KEY> "MYCALL G9TAP\r"
+    0.700 CON< "MYCALL G9TAP\r\nMYCALL   was NOCALL\r\ncmd:"
+    0.850 KEY> "DISPLAY LINK\r"
+    0.860 CON< "DISPLAY LINK\r\nAX25L2V2 ON\r\nACKPRIOR ON\r\nANSWRQRA ON\r\nLink state is: DISCONNECTED\r\nCONPERM  OFF\r\n"
+    1.070 CON< "CR       ON\r\nCONOK    ON\r\nCONMODE  CONVERSE\r\nDIGIPEAT ON\r\nFIRMRNR  ON\r\nFULLDUP  OFF\r\nKISS     OFF\r\nLFADD    OFF\r\nLFIGNORE OFF\r\nMAXFRAME 4\r\nNEWMODE  OFF\r\n"
+    1.230 CON< "NOMODE   OFF\r\nPACLEN   128\r\nPASSALL  OFF\r\nPERSIST  8\r\nPPERSIST ON\r\nRETRY    10\r\nSLOTS    3\r\nTRIES    0\r\nTRACE    OFF\r\nTXDIDDLE ON\r\nTXUIFRAM ON\r\nUSERS    1\r\nXMITOK   ON\r\ncmd:"
+    1.400 KEY> "DISPLAY TIMING\r"
+    1.410 CON< "DISPLAY TIMING\r\nACKTIME  14\r\nAXDELAY  0\r\nAXHANG   0\r\nCHECK    12\r\nCHECKV1  OFF\r\nCLKADJ   0\r\nCMDTIME  1\r\nCPACTIME OFF\r\nCALSET   0\r\nDEADTIME 33\r\nDWAIT    33\r\n"
+    1.700 CON< "FRACK    3\r\nPACTIME  AFTER 10\r\nRESPTIME 0\r\nTXDELAY  33\r\nTXDELAYC 2\r\ncmd:"
+    1.770 KEY> "AX25L2V2\r"
+    1.780 CON< "AX25L2V2\r\nAX25L2V2 ON\r\ncmd:"
+    1.880 ---- setup done
+    1.880 PRB> G9PRB>G9TAP <SABM C P>
+                8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 3f
+    2.040 CON< "*** CONNECTED to G9PRB\r\n"
+    2.950 TNC> G9TAP>G9PRB <UA R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 73
+    2.950 KEY> "one\r"
+    2.950 KEY> "two\r"
+    2.960 CON< "one\r\n"
+    3.000 CON< "two\r\n"
+    3.530 TNC> G9TAP>G9PRB <I ns=0 nr=0 C P> pid=f0 len=4 "one\r"
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 10 f0 6f 6e 65 0d
+    4.530 ---- TNC has sent N(S) 0 to 0; script sends RR with N(R)=3
+    4.530 PRB> G9PRB>G9TAP <RR nr=3 R>
+                8e 72 a8 82 a0 40 60 8e 72 a0 a4 84 40 e1 61
+    4.530 ---- script now stays silent
+    6.180 CON< "FRMR sent:611408\r\n"
+    6.660 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+    9.180 CON< "FRMR sent:611408\r\n"
+    9.660 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   15.181 CON< "FRMR sent:611408\r\n"
+   15.661 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   18.171 CON< "FRMR sent:611408\r\n"
+   18.661 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   24.182 CON< "FRMR sent:611408\r\n"
+   24.652 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   28.182 CON< "FRMR sent:611408\r\n"
+   28.662 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   33.173 CON< "FRMR sent:611408\r\n"
+   33.663 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   36.163 CON< "FRMR sent:611408\r\n"
+   36.653 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   42.174 CON< "FRMR sent:611408\r\n"
+   42.664 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   48.174 CON< "FRMR sent:611408\r\n"
+   48.674 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   53.175 CON< "*** retry count exceeded\r\n*** DISCONNECTED<00>\r\nFRMR sent:611408\r\n"
+   53.685 TNC> G9TAP>G9PRB <FRMR R> info=61 14 08 rejected ctl 61 (RR nr=3) V(S)=2 CR=1 V(R)=0 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 87 61 14 08
+   55.205 TNC> G9TAP>CQ <UI R> pid=f0 len=4 "one\r"
+                86 a2 40 40 40 40 60 8e 72 a8 82 a0 40 e1 03 f0 6f 6e 65 0d
+   55.365 TNC> G9TAP>CQ <UI R> pid=f0 len=4 "two\r"
+                86 a2 40 40 40 40 60 8e 72 a8 82 a0 40 e1 03 f0 74 77 6f 0d
+   93.689 ---- script polls: is the link still up?
+   93.689 PRB> G9PRB>G9TAP <RR nr=0 C P>
+                8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 11
+   94.759 TNC> G9TAP>G9PRB <DM R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 1f
+  103.690 ---- console: what state does the TNC think the link is in?
+  103.690 KEY> "<03>"
+  103.700 CON< "cmd:"
+  103.700 KEY> "CONNECT\r"
+  103.710 CON< "CONNECT\r\nLink state is: DISCONNECTED\r\ncmd:"
+  103.810 ---- console: the user disconnects
+  103.810 KEY> "DISCONNECT\r"
+  103.820 CON< "DISCONNECT\r\nLink state is: DISCONNECTED\r\ncmd:"

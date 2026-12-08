@@ -1,0 +1,62 @@
+probe q6-ns-out-of-window on tapr-1.1.9
+script callsign G9PRB; TNC callsign G9TAP
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.160 CON< "|J\r\n\r\n\r\n"
+    0.170 CON< "bbRAM loaded with defaults<07>\r\n  |A\r\n\r\n\r\nTucson Amateur Packet Radio TNC-2\r\nAX.25 Level 2 Version 2.0 + BLP Host Mode 1.0\r\nRelease 1.1.9 12/26/94 - 32K RAM\r\nChecksum $2D\r\ncmd:"
+    0.690 KEY> "MYCALL G9TAP\r"
+    0.700 CON< "MYCALL G9TAP\r\nMYCALL   was NOCALL\r\ncmd:"
+    0.850 KEY> "DISPLAY LINK\r"
+    0.860 CON< "DISPLAY LINK\r\nAX25L2V2 ON\r\nACKPRIOR ON\r\nANSWRQRA ON\r\nLink state is: DISCONNECTED\r\nCONPERM  OFF\r\n"
+    1.070 CON< "CR       ON\r\nCONOK    ON\r\nCONMODE  CONVERSE\r\nDIGIPEAT ON\r\nFIRMRNR  ON\r\nFULLDUP  OFF\r\nKISS     OFF\r\nLFADD    OFF\r\nLFIGNORE OFF\r\nMAXFRAME 4\r\nNEWMODE  OFF\r\n"
+    1.230 CON< "NOMODE   OFF\r\nPACLEN   128\r\nPASSALL  OFF\r\nPERSIST  8\r\nPPERSIST ON\r\nRETRY    10\r\nSLOTS    3\r\nTRIES    0\r\nTRACE    OFF\r\nTXDIDDLE ON\r\nTXUIFRAM ON\r\nUSERS    1\r\nXMITOK   ON\r\ncmd:"
+    1.400 KEY> "DISPLAY TIMING\r"
+    1.410 CON< "DISPLAY TIMING\r\nACKTIME  14\r\nAXDELAY  0\r\nAXHANG   0\r\nCHECK    12\r\nCHECKV1  OFF\r\nCLKADJ   0\r\nCMDTIME  1\r\nCPACTIME OFF\r\nCALSET   0\r\nDEADTIME 33\r\nDWAIT    33\r\n"
+    1.700 CON< "FRACK    3\r\nPACTIME  AFTER 10\r\nRESPTIME 0\r\nTXDELAY  33\r\nTXDELAYC 2\r\ncmd:"
+    1.770 KEY> "AX25L2V2\r"
+    1.780 CON< "AX25L2V2\r\nAX25L2V2 ON\r\ncmd:"
+    1.880 ---- setup done
+    1.880 PRB> G9PRB>G9TAP <SABM C P>
+                8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 3f
+    2.040 CON< "*** CONNECTED to G9PRB\r\n"
+    2.950 TNC> G9TAP>G9PRB <UA R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 73
+    2.950 PRB> G9PRB>G9TAP <I ns=4 nr=0 C> pid=f0 len=2 "y\r"
+                8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 08 f0 79 0d
+    2.950 ---- script now stays silent
+    3.620 TNC> G9TAP>G9PRB <REJ nr=0 R>
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 09
+   43.624 ---- script polls: is the link still up?
+   43.624 PRB> G9PRB>G9TAP <RR nr=0 C P>
+                8e 72 a8 82 a0 40 e0 8e 72 a0 a4 84 40 61 11
+   44.244 TNC> G9TAP>G9PRB <RR nr=0 R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 82 a0 40 e1 11
+   49.244 ---- console: what state does the TNC think the link is in?
+   49.244 KEY> "<03>"
+   49.254 CON< "cmd:"
+   49.264 KEY> "CONNECT\r"
+   49.274 CON< "CONNECT\r\n"
+   49.354 CON< "Link state is: CONNECTED to G9PRB\r\ncmd:"
+   49.394 ---- console: the user disconnects
+   49.394 KEY> "DISCONNECT\r"
+   49.404 CON< "DISCONNECT\r\n"
+   49.514 CON< "cmd:"
+   49.964 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   52.634 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   55.645 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   60.635 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   63.626 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   68.636 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   73.637 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53
+   77.637 TNC> G9TAP>G9PRB <DISC C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 82 a0 40 61 53

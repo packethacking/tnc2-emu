@@ -1,0 +1,34 @@
+   0.162 CON< b'|J\r\n\r\n\r\n'
+   0.182 CON< b'bbRAM loaded with '
+   0.202 CON< b'defaults\x07\r\n  '
+   0.222 CON< b'|A\r\n\r\n\r\nTucson Am'
+   0.242 CON< b'ateur Packet Radio T'
+   0.263 CON< b'NC-2\r\nAX.25 Level 2 '
+   0.283 CON< b'Version 2.0 + BLP H'
+   0.303 CON< b'ost Mode 1.0\r\nRelea'
+   0.323 CON< b'se 1.1.9 12/26/94 -'
+   0.343 CON< b' 32K RAM\r\nChecksum '
+   0.686 CON< b'$2D\r\ncmd:'
+   2.117 KEY> '\r'
+   2.137 CON< b'\r\n'
+   2.178 CON< b'cmd:'
+   2.218 KEY> 'MYCALL G9TAP\r'
+   2.238 CON< b'MY'
+   2.258 CON< b'CA'
+   2.278 CON< b'LL'
+   2.299 CON< b' G'
+   2.319 CON< b'9T'
+   2.339 CON< b'AP'
+   2.359 CON< b'\r\nMYCALL   was'
+   2.379 CON< b' NOCALL\r\ncmd:'
+   2.923 ---- setup done
+   2.923 PRB> G9PRB>G9TAP <SABM C P>
+   3.084 CON< b'*** CONNE'
+   3.104 CON< b'CTED to G9PRB\r\n'
+   4.354 TNC> G9TAP>G9PRB <UA R F>
+   5.923 PRB> G9PRB>G9TAP <XID C P> info=82 80 00 17 02 02 00 21 03 03 86 a8 02 06 02 08 00 08 01 04 09 02 0b b8 0a 01 0a
+   6.728 TNC> G9TAP>G9PRB <RR nr=0 C P>
+   6.849 TNC> G9TAP>G9PRB <REJ nr=0 R F>
+   9.647 TNC> G9TAP>G9PRB <RR nr=0 C P>
+  12.645 TNC> G9TAP>G9PRB <RR nr=0 C P>
+---- PASS tapr xid-connected-p1: got ['G9TAP>G9PRB <RR nr=0 C P>', 'G9TAP>G9PRB <REJ nr=0 R F>', 'G9TAP>G9PRB <RR nr=0 C P>', 'G9TAP>G9PRB <RR nr=0 C P>']

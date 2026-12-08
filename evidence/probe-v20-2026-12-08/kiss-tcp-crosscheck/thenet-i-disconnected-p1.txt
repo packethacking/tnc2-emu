@@ -1,0 +1,14 @@
+   0.544 CON< b'\r\nTheNe'
+   0.564 CON< b't X-1J2 G9TNT-1\r\nBy'
+   0.584 CON< b' DF2AU/DC4OX/G8KBB\r'
+   0.604 CON< b'\n'
+   2.113 KEY> '\x1b'
+   2.133 CON< b'* '
+   2.213 KEY> 'C\r'
+   2.234 CON< b'C\r\n\r\nC'
+   2.254 CON< b'ONNECTED to G9TNT-'
+   2.274 CON< b'1\r\n\x07'
+   2.817 ---- setup done
+   2.817 PRB> G9PRB>G9TNT-1 <I ns=0 nr=0 C P> info=f0 7a 0d
+   3.380 TNC> G9TNT-1>G9PRB <DM R F>
+---- PASS thenet i-disconnected-p1: got ['G9TNT-1>G9PRB <DM R F>']

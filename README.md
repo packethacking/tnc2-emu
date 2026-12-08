@@ -172,6 +172,8 @@ sysop console, survives restarts.
   the RAM file, and connects at level 2 to TheNet on a second emulated
   board (`crates/tnc2-core/tests/tapr.rs`).
 
+- AX.25 v2.0 behaviour probes against both firmwares (SABME and XID to old stations, lost UA, SABM with data in flight, sequence errors), for the AX.25 working group: `crates/tnc2-core/tests/probe_v20.rs`, results in `evidence/probe-v20-2026-12-08/README.md`.
+
 ## Limits
 
 - No bit level HDLC: frames are passed whole with no CRC, and the channel

@@ -1,0 +1,42 @@
+probe q3-lost-ua-connecting-i-p1 on thenet-x1j
+script callsign G9PRB; TNC callsign G9TNT-1 (TNET)
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.540 CON< "\r\nTheNet X-1J2 G9TNT-1\r\n"
+    0.570 CON< "By DF2AU/DC4OX/G8KBB\r\n"
+    1.000 KEY> "<1b>"
+    1.020 CON< "* "
+    1.020 KEY> "C\r"
+    1.030 CON< "C\r\n\r\nCONNECTED to G9TNT-1\r\n"
+    1.070 CON< "<07>"
+    1.550 KEY> "PARMS\r"
+    1.560 CON< "PARMS\r\n"
+    1.870 CON< "TNET:G9TNT-1}  100 10 10 255 7 5 1800 10 300 2 6 180 4 4 900 64 10 5 2 10\r\n100 18000 0 1 2 1\r\n"
+    3.550 ---- setup done
+    3.550 KEY> "C G9PRB\r"
+    3.560 CON< "C G9PRB\r\n"
+    4.180 TNC> G9TNT-14>G9PRB <SABM C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 9c a8 40 7d 3f
+    4.480 PRB> G9PRB>G9TNT-14 <I ns=0 nr=0 C P> pid=f0 len=17 "hello from G9PRB\r"
+                8e 72 a8 9c a8 40 fc 8e 72 a0 a4 84 40 61 10 f0 68 65 6c 6c 6f 20 66 72 6f 6d 20 47 39 50 52 42 0d
+    4.480 ---- script waits for the TNC's next SABM, then answers it with UA
+   10.170 TNC> G9TNT-14>G9PRB <SABM C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 9c a8 40 7d 3f
+   10.170 PRB> G9PRB>G9TNT-14 <UA R F>
+                8e 72 a8 9c a8 40 7c 8e 72 a0 a4 84 40 e1 73
+   10.360 CON< "TNET:G9TNT-1} Connected to G9PRB\r\n"
+   13.171 ---- read the TNC's V(R)
+   13.171 PRB> G9PRB>G9TNT-14 <RR nr=0 C P>
+                8e 72 a8 9c a8 40 fc 8e 72 a0 a4 84 40 61 11
+   13.921 TNC> G9TNT-14>G9PRB <RR nr=0 R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 fd 11
+   14.921 ---- does data reach the TNC's user now?
+   14.921 PRB> G9PRB>G9TNT-14 <I ns=0 nr=0 C> pid=f0 len=12 "second line\r"
+                8e 72 a8 9c a8 40 fc 8e 72 a0 a4 84 40 61 00 f0 73 65 63 6f 6e 64 20 6c 69 6e 65 0d
+   14.921 ---- script now acts as a well behaved peer (acks I frames, answers polls), its V(R)=0
+   15.161 CON< "second line\r\n"
+   16.651 TNC> G9TNT-14>G9PRB <RR nr=1 R>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 fd 21
