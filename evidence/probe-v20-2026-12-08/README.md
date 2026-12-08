@@ -24,7 +24,7 @@ Settings, as each TNC reported them during setup (see the top of any timeline):
 
 User-visible side: TAPR's console is its user terminal (`*** CONNECTED to`, converse mode, received data). TheNet's console is the sysop port, logged into the node: it shows the result of a downlink the sysop starts (`Connected to`, `Failure with`, `Busy from`) and data received on it, but nothing for incoming level 2 connects. For those the node's user is the far station, so what the user sees is what TheNet sends it. TAPR prints its link state for a bare `CONNECT`; TheNet lists its level 2 links with `LINKS` (call, call, state, port, retries; state 4 was seen on a working link, 2 just after it sent FRMR; the numbers are not documented). Both are used at the end of most probes.
 
-Timing: T1 intervals below include channel access (TXDELAY, DWAIT, persistence), so they vary a little from retry to retry.
+Timing: T1 intervals below include channel access (TXDELAY, DWAIT, persistence), so they vary from retry to retry. They are indicative; the test checks only loose bounds on the SABM retry intervals.
 
 ## Q1. SABME to an idle station
 
@@ -43,10 +43,10 @@ Probes: `*/q1-sabme-p1`, `*/q1-sabme-p0`.
 
 | | idle, P=1 | idle, P=0 | connected, P=1 or P=0 |
 |-|-|-|-|
-| TAPR 1.1.9 | `DM` F=1, carrying the XID's 23-octet information field back | nothing | `RR` C P=1 then `REJ nr=0` R F=1 (F set even when the XID had P=0); then polls with `RR` P=1 every 3 to 5 s until answered. No FRMR, link stays up. |
+| TAPR 1.1.9 | `DM` F=1, carrying the XID's 27-octet information field back | nothing | `RR` C P=1 then `REJ nr=0` R F=1 (F set even when the XID had P=0); then polls with `RR` P=1 every 3 to 5 s until answered. No FRMR, link stays up. |
 | TheNet X1J | nothing | nothing | `FRMR` (F = the XID's P), info `af 00 03` or `bf 00 03`: rejected control field, V(S)=0, V(R)=0, W=1, X=1. Repeats it about every 6 s, answers the script's poll with FRMR too, and after 10 FRMRs drops the link without sending anything (`LINKS` then lists no link). |
 
-Spec: on a connected link an unknown control field should get FRMR with W set (2.3.4.3.3 item 1, 2.4.5, Fig. A3). TheNet does that (X is also set because the XID had an information field). TAPR answers with REJ instead. "The DM response does not have an information field" (2.3.4.3.5): TAPR's DM echoes the information field of the frame it answers (also seen in Q7). After N2 FRMRs "the link shall be reset" (2.4.5); TheNet drops it silently instead.
+Spec: on a connected link an unknown control field should get FRMR with W set (2.3.4.3.3 item 1, 2.4.5, Fig. A3). TheNet does that (X is also set because the XID had an information field). TAPR answers with REJ instead. "The DM response does not have an information field" (2.3.4.3.5): TAPR's DM echoes the information field of the frame it answers (also seen in Q7). An independent review traced this in the firmware: it writes the DM control octet into the received frame's own buffer (`ld (hl),1Fh` at 0x4861; the UA path at 0x485D writes 63h), swaps the addresses and sends the whole received frame back, PID and information field included. The emulator ends a transmitted frame at the firmware's last data byte, so the extra octets are the firmware's, not padding. After N2 FRMRs "the link shall be reset" (2.4.5); TheNet drops it silently instead.
 
 So v2.2's "it will respond with an FRMR of the XID command" holds only for TheNet, and only on a connected link.
 
@@ -63,7 +63,7 @@ The TNC connects out to G9PRB (TAPR `CONNECT G9PRB`, TheNet `C G9PRB` from the s
 
 Both report one connection to the user (`*** CONNECTED to G9PRB`; `Connected to G9PRB`), after the UA. With no answer at all, both send SABM 10 times in all and give up: TAPR `*** retry count exceeded` / `*** DISCONNECTED` 45 s after the first SABM, TheNet `Failure with G9PRB` after 72 s.
 
-This is exactly 2.4.3.1: "The DXE sending a SABM command will ignore and discard any frames except SABM, DISC, UA, and DM from the other DXE." Neither does what David Platt's client does (take the I frame as proof of connection).
+For the frames without P this is 2.4.3.1: "The DXE sending a SABM command will ignore and discard any frames except SABM, DISC, UA, and DM from the other DXE." For the I frame with P=1 the spec disagrees with itself: the state table (Fig. A1, row S2 Link Setup) gives DM for "I with Poll" and "RR with poll", and both firmwares differ from the table by ignoring it, following the prose instead. Neither does what David Platt's client does (take the I frame as proof of connection).
 
 Probes: `*/q3-lost-ua-connecting-{i,rr,i-p1,none}`.
 
@@ -93,7 +93,7 @@ The script connects, makes the TNC send data (TAPR: six lines typed at once; The
 
 Neither discards, neither disconnects, neither tells the user. If the peer had in fact received some of those frames (David Platt's case: only the acknowledgement was lost), it gets them twice. 2.3.4.3.1 says only that outstanding I frames "will remain unacknowledged" when SABM is issued; the spec does not say whether they are discarded or sent again.
 
-Both firmwares also send one I frame at first and wait for its acknowledgement before sending a window's worth, which is why "window in flight" acknowledges the first.
+TAPR sets P on the last I frame of each burst and waits for the answer before sending more. Here the six lines were typed while it was getting the channel, and its first burst held one frame, so "window in flight" acknowledges that frame to let it send more. (A reviewer showed that with the channel held busy while the lines are typed, TAPR sends N(S) 0 to 3 in one burst, P on the fourth.) Whether TheNet's single first frame is the link layer or the node producing one answer at a time is not established.
 
 Probes: `*/q5-sabm-one-in-flight`, `*/q5-sabm-window-in-flight`.
 
@@ -103,10 +103,10 @@ On a connected link with nothing outstanding (V(A)=V(S)=0) the script sends N(R)
 
 | | N(R) out of range, nothing outstanding (I, RR, RR P=1) | N(S) out of sequence | N(R) beyond V(S), data outstanding | FRMR not answered |
 |-|-|-|-|-|
-| TAPR 1.1.9 | sends nothing at all. The link goes to "FRMR in progress" (bare `CONNECT`), but no FRMR is ever sent; the I frame's data is dropped; the P=1 frame and later polls get no answer. Stuck until the user types `DISCONNECT`, which prints `*** retry count exceeded` and sends nothing. | `REJ nr=0` R, data discarded, link stays up | `FRMR` info `61 14 08`: rejected `RR nr=3` response, V(S)=2 (it counts the queued, unsent line), V(R)=0, Z=1. Console prints `FRMR sent:611408` each time. | FRMR 11 times, 3 to 6 s apart, then `*** retry count exceeded` / `*** DISCONNECTED`, no SABM, DISC or DM. The unacknowledged and the unsent line then go out as UI frames to CQ (converse mode). |
+| TAPR 1.1.9 | sends nothing at all. The link goes to "FRMR in progress" (bare `CONNECT`), but no FRMR is ever sent; the I frame's data is dropped; the P=1 frame and later polls get no answer. In 400 s of emulated time, well past T3 (CHECK 12 = 120 s), and with a line typed half way, it sent nothing on the link. Stuck until the user types `DISCONNECT`, which prints `*** retry count exceeded` / `*** DISCONNECTED` and sends nothing to G9PRB; the typed line then goes out as a UI response to CQ. | `REJ nr=0` R, data discarded, link stays up | `FRMR` info `61 14 08`: rejected `RR nr=3` response, V(S)=2 (it counts the queued, unsent line), V(R)=0, Z=1. Console prints `FRMR sent:611408` each time. | FRMR 11 times, 3 to 6 s apart; `*** retry count exceeded` / `*** DISCONNECTED` is printed just before the 11th goes out. No SABM, DISC or DM. The unacknowledged and the unsent line then go out as UI responses to CQ, the ordinary converse-mode unproto path. |
 | TheNet X1J | no check: the I frame is accepted (the node answers the command); the RR is ignored; the RR P=1 gets RR F=1 nr=0 | `REJ nr=0` R, data discarded, link stays up | `FRMR` info `61 32 08`: rejected `RR nr=3` response, V(S)=1, V(R)=1, Z=1 | FRMR 8 times, about 7 s apart, then drops the link without sending anything (later poll gets DM) |
 
-Spec: an invalid N(R) gets FRMR with Z set (2.3.4.3.3 item 3, 2.4.5), repeated on T1, and after N2 FRMRs "the link shall be reset" (SABM). Both get the FRMR format right when they send one. TAPR enters the frame reject condition without sending the FRMR when nothing is outstanding (it seems to send FRMR only from T1, which is not running then). TheNet checks N(R) only with frames outstanding. Neither re-establishes with SABM after N2 FRMRs; both just go to disconnected without telling the peer. N(S) errors get REJ in both (2.4.4.3).
+Spec: an invalid N(R) gets FRMR with Z set (2.3.4.3.3 item 3, 2.4.5), repeated on T1 (Fig. A3 row S3 also has FRMR on T3 expiry), and after N2 FRMRs "the link shall be reset" (SABM). Both get the FRMR format right when they send one. TAPR enters the frame reject condition without sending the FRMR when nothing is outstanding, and neither T1 nor T3 ever triggers one. Its silence to the polls is partly in line with 2.4.5 ("in the frame rejection condition ... received I frames and S frames will be discarded"), though the same section says any other command gets the FRMR again. TheNet checks N(R) only with frames outstanding. Neither re-establishes with SABM after N2 FRMRs; both just go to disconnected without telling the peer. N(S) errors get REJ in both (2.4.4.3).
 
 Probes: `*/q6-nr-in-i`, `*/q6-nr-in-rr`, `*/q6-nr-in-rr-poll`, `*/q6-ns-out-of-window`, `*/q6-nr-beyond-vs-with-data`.
 
@@ -117,6 +117,6 @@ Probes: `*/q6-nr-in-i`, `*/q6-nr-in-rr`, `*/q6-nr-in-rr-poll`, `*/q6-ns-out-of-w
 | TAPR 1.1.9 | `*** DISCONNECTED`, sends nothing | `DM` F=1; `*** G9PRB busy` / `*** DISCONNECTED` | nothing, DM F, DM F, DM F. The DM to the I frame carries that frame's PID and information field. The console monitor shows both I frames. |
 | TheNet X1J | disconnects, sends nothing, console silent | `DM` F=1; `Busy from G9PRB` | nothing, DM F, DM F, DM F |
 
-Spec: Fig. A2 has a DM received in the information transfer state lead to SABM and link setup, and 2.4.6.4 calls DM a request to reset. Both firmwares disconnect instead. DISC while awaiting UA gets DM (Fig. A1, S2), as both do. Frames with P=1 in the disconnected state get DM F=1 (2.4.3.4.3), as both do; 2.3.4.3.5 would also answer P=0, which neither does.
+Spec: the text does not point one way. Fig. A2 has a DM received in the information transfer state lead to SABM and link setup, and 2.4.6.4 calls DM a request to reset; 2.3.4.3.3 item 6 has an unexpected DM answered with FRMR (W set); 2.4.6.3 has a DM in answer to a reset SABM mean go to disconnected. Both firmwares simply disconnect, which is closest to 2.4.6.3. DISC while awaiting UA gets DM (Fig. A1, S2), as both do. Frames with P=1 in the disconnected state get DM F=1 (2.4.3.4.3), as both do; 2.3.4.3.5 would also answer P=0, which neither does, but Fig. A1 row S1 leaves "I without P" blank, which agrees with their silence.
 
 Probes: `*/q7-dm-while-connected`, `*/q7-disc-while-awaiting-ua`, `*/q7-frames-while-disconnected`.
