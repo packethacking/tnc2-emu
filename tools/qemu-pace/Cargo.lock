@@ -220,14 +220,14 @@ dependencies = [
 
 [[package]]
 name = "tnc2-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "rustzx-z80",
 ]
 
 [[package]]
 name = "tnc2-node"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "tnc2-core",
 ]
