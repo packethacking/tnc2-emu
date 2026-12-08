@@ -7,5 +7,9 @@ License, version 3 only (AGPL-3.0-only); see LICENSE.
 That licence covers the emulator source code only. The TheNet X1J firmware
 and documentation in rom/ and docs/ are copyright Dave Roberts G8KBB and
 others, free for amateur radio, non-commercial use with the source
-acknowledged; see rom/COPYRITE.TXT. The Z80 core (rustzx-z80, used as a
+acknowledged; see rom/COPYRITE.TXT. The TAPR TNC-2 firmware release 1.1.9
+(rom/TAPR119.256) is (C) 1985-94 InfoMotion, Inc., included for amateur
+radio interoperability and research, and is not covered by the emulator's
+licence; its release notes (docs/TAPR119U.TXT) are (c) 1994 InfoMotion,
+Inc., reproduced intact. The Z80 core (rustzx-z80, used as a
 crate) is MIT licensed; see third_party/rustzx-z80-LICENSE.txt.
