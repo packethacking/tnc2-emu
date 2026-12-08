@@ -1,4 +1,5 @@
-//! tnc2-emu: a TAPR TNC-2 emulator that runs TheNet X1J NET/ROM firmware.
+//! tnc2-emu: a TAPR TNC-2 emulator that runs TheNet X1J NET/ROM firmware
+//! or the TAPR TNC-2 firmware.
 //!
 //! The board itself is in the tnc2-core crate; this is the host around it:
 //! TCP for the radio and RS232 ports, the RAM file, signals, pacing and
@@ -36,14 +37,15 @@ struct Config {
 
 fn usage() -> ! {
     eprintln!(
-        "tnc2-emu: TNC-2 emulator running TheNet X1J
+        "tnc2-emu: TNC-2 emulator running TheNet X1J or TAPR TNC-2 firmware
 
 Options (environment variable in brackets):
   --rom1 FILE          lower EPROM half (THENET1.X1J) [TNC2_ROM1]
   --rom2 FILE          upper EPROM half (THENET2.X1J) [TNC2_ROM2]
-  --call CALL[-SSID]   node callsign patched into the ROM [TNC2_CALL]
-  --alias ALIAS        node alias, up to 6 chars [TNC2_ALIAS]
-  --poke OFF=HH[,HH..] patch config bytes at OFF (hex) in both halves [TNC2_POKE, ';' separated]
+  --rom FILE           one 32 KB EPROM in both halves (rom/TAPR119.256) [TNC2_ROM]
+  --call CALL[-SSID]   TheNet: node callsign patched into the ROM [TNC2_CALL]
+  --alias ALIAS        TheNet: node alias, up to 6 chars [TNC2_ALIAS]
+  --poke OFF=HH[,HH..] patch bytes at OFF (hex) in both halves [TNC2_POKE, ';' separated]
   --bind ADDR          listen address, default 0.0.0.0 [TNC2_BIND]
   --kiss-port N        KISS TCP server port (radio side), default 8001 [TNC2_KISS_PORT]
   --console-port N     raw TCP console port (RS232 side), default 8002 [TNC2_CONSOLE_PORT]
@@ -83,8 +85,8 @@ fn parse_poke(s: &str) -> (usize, Vec<u8>) {
 fn parse_args() -> Config {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
     let mut c = Config {
-        rom1: env("TNC2_ROM1").unwrap_or_else(|| "rom/THENET1.X1J".into()),
-        rom2: env("TNC2_ROM2").unwrap_or_else(|| "rom/THENET2.X1J".into()),
+        rom1: env("TNC2_ROM").or_else(|| env("TNC2_ROM1")).unwrap_or_else(|| "rom/THENET1.X1J".into()),
+        rom2: env("TNC2_ROM").or_else(|| env("TNC2_ROM2")).unwrap_or_else(|| "rom/THENET2.X1J".into()),
         call: env("TNC2_CALL"),
         alias: env("TNC2_ALIAS"),
         pokes: env("TNC2_POKE")
@@ -111,6 +113,10 @@ fn parse_args() -> Config {
         match a.as_str() {
             "--rom1" => c.rom1 = val(),
             "--rom2" => c.rom2 = val(),
+            "--rom" => {
+                c.rom1 = val();
+                c.rom2 = c.rom1.clone();
+            }
             "--call" => c.call = Some(val()),
             "--alias" => c.alias = Some(val()),
             "--poke" => c.pokes.push(parse_poke(&val())),

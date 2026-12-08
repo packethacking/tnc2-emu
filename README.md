@@ -67,6 +67,25 @@ TNET:G9TNT-1} Nodes:
 BPQNOD:G9BPQ
 ```
 
+## TAPR TNC-2 firmware
+
+The same board also runs the TAPR TNC-2 firmware, release 1.1.9 (12/26/94,
+with KISS): an AX.25 2.0 TNC with the classic `cmd:` prompt. It is in
+`rom/TAPR119.256`, one 32 KB image:
+
+```sh
+tnc2-emu --rom rom/TAPR119.256 --ram-file tapr.ram
+docker run --rm -p 8001:8001 -p 8002:8002 -e TNC2_ROM=/rom/TAPR119.256 \
+  -v tapr-data:/data ghcr.io/packethacking/tnc2-emu
+```
+
+`nc localhost 8002` is the terminal; the sign on appears at power on, so
+press Enter for a prompt. Try `MYCALL N0CALL`, `DISPLAY`, `CONNECT
+G9TNT-1`. The radio side is the KISS TCP port, as with TheNet.
+`--call`, `--alias` and `--poke` patch TheNet's configuration block and
+must not be used with it; set it up from `cmd:` and keep the RAM file.
+Release notes: `docs/TAPR119U.TXT`.
+
 ## Linking it to your own node
 
 The emulator is a KISS TCP server on port 8001. Point your node's TCP KISS
@@ -118,6 +137,7 @@ Environment variables (the container) or flags (the binary):
 
 | Env | Flag | What |
 |-----|------|------|
+| `TNC2_ROM` | `--rom` | one 32 KB EPROM image in both halves, e.g. `rom/TAPR119.256` |
 | `TNC2_CALL` | `--call` | node callsign and SSID, e.g. `G9TNT-1` |
 | `TNC2_ALIAS` | `--alias` | node alias, up to 6 characters |
 | `TNC2_POKE` | `--poke` | patch the ROM configuration block, `OFFSET=HH,HH` in hex; separate several with `;` |
@@ -147,6 +167,10 @@ sysop console, survives restarts.
   by a level 2 downlink. Raw transcripts and frame captures are in
   `evidence/`.
 - Tested against LinBPQ 6.0.25.41 (`m0lte/linbpq`) with `interop/run_linbpq.py`: the same checks, plus LinBPQ's node link to TheNet coming up. `--without-nov22` repeats the run without the `ROUTES` entry above, to show the failure. Evidence is in `evidence/linbpq-*`.
+
+- Boots TAPR TNC-2 release 1.1.9, takes commands, keeps its settings in
+  the RAM file, and connects at level 2 to TheNet on a second emulated
+  board (`crates/tnc2-core/tests/tapr.rs`).
 
 ## Limits
 
@@ -185,6 +209,11 @@ Each [release](https://github.com/packethacking/tnc2-emu/releases) has static Li
   G0JVU. The firmware and documentation are free for amateur, non-commercial
   use with the source acknowledged (`rom/COPYRITE.TXT`). The original
   distribution archive is in `docs/`.
+- TAPR TNC-2 firmware release 1.1.9, (C) 1985-94 InfoMotion, Inc.,
+  included for amateur radio interoperability and research. It is not
+  covered by the emulator's licence. The release notes
+  (`docs/TAPR119U.TXT`) are (c) 1994 InfoMotion, Inc., reproduced intact
+  as their notice allows.
 - The Z80 core is the rustzx-z80 crate from the RustZX project, MIT
   licensed (`third_party/rustzx-z80-LICENSE.txt`).
 - The emulator itself is licensed under the AGPL-3.0 (`LICENSE`, `NOTICE`).

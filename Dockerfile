@@ -28,7 +28,7 @@ COPY --from=build /tnc2-emu /tnc2-emu
 # Runtime stage: just the binary and the EPROM images
 FROM scratch
 COPY --from=build /tnc2-emu /tnc2-emu
-COPY rom/THENET1.X1J rom/THENET2.X1J rom/COPYRITE.TXT /rom/
+COPY rom/THENET1.X1J rom/THENET2.X1J rom/COPYRITE.TXT rom/TAPR119.256 /rom/
 ENV TNC2_ROM1=/rom/THENET1.X1J \
     TNC2_ROM2=/rom/THENET2.X1J \
     TNC2_RAM_FILE=/data/tnc2.ram \
