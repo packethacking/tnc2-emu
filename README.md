@@ -82,8 +82,8 @@ docker run --rm -p 8001:8001 -p 8002:8002 -e TNC2_ROM=/rom/TAPR119.256 \
 `nc localhost 8002` is the terminal; the sign on appears at power on, so
 press Enter for a prompt. Try `MYCALL N0CALL`, `DISPLAY`, `CONNECT
 G9TNT-1`. The radio side is the KISS TCP port, as with TheNet.
-`--call`, `--alias` and `--poke` patch TheNet's configuration block and
-must not be used with it; set it up from `cmd:` and keep the RAM file.
+`--call` and `--alias` patch TheNet's configuration block, so they are
+refused with `--rom`; set it up from `cmd:` and keep the RAM file.
 Release notes: `docs/TAPR119U.TXT`.
 
 ## Linking it to your own node

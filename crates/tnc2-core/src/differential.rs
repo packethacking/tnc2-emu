@@ -11,6 +11,7 @@ use alloc::vec::Vec;
 
 static ROM1: &[u8] = include_bytes!("../../../rom/THENET1.X1J");
 static ROM2: &[u8] = include_bytes!("../../../rom/THENET2.X1J");
+static TAPR: &[u8] = include_bytes!("../../../rom/TAPR119.256");
 
 struct Rng(u64);
 
@@ -67,13 +68,14 @@ fn nodes_broadcast(from: (&str, u8), n: usize, r: &mut Rng) -> Vec<u8> {
 /// What the host can see of a board, plus the SIO channels in full.
 fn state(b: &Board) -> alloc::string::String {
     format!(
-        "{} {} {} {} {} {} {:?} {:?}",
+        "{} {} {} {} {} {} {} {:?} {:?}",
         b.cycles(),
         b.pc(),
         b.bank(),
         b.ticks_due(),
         b.radio_rx_pending(),
         b.console_rx_pending(),
+        b.bus.sio.ius,
         b.bus.sio.a,
         b.bus.sio.b
     )
@@ -231,5 +233,94 @@ fn run_matches_the_reference() {
     ];
     for (seed, cfg) in cfgs.into_iter().enumerate() {
         lockstep(seed as u64 + 1, cfg, 20);
+    }
+}
+
+/// The TAPR firmware, the only one that nests interrupts and receives with
+/// the transmitter enabled and RTS off: a pair of TAPR boards in lockstep,
+/// with a TheNet node on the air for them to connect to. The script types
+/// at set times; the run lengths are random.
+fn tapr_lockstep(seed: u64, seconds: u64) {
+    let cfg = BoardConfig::default();
+    let mut a = Board::from_rom(TAPR, TAPR, &NodeConfig::default(), &cfg).unwrap();
+    let mut b = Board::from_rom(TAPR, TAPR, &NodeConfig::default(), &cfg).unwrap();
+    let node = NodeConfig { call: Some("G9TNT-1"), alias: Some("TNET"), pokes: &[] };
+    let mut peer = Board::from_rom(ROM1, ROM2, &node, &cfg).unwrap();
+    let mut r = Rng(seed.wrapping_mul(0x9e3779b97f4a7c15) | 1);
+    let per_ms = cfg.clock_hz / 1000;
+    let script: &[(u64, &[u8])] = &[
+        (2_000, b"MYCALL G9TAP-1\r"),
+        (3_000, b"CONNECT G9TNT-1\r"),
+        (9_000, b"NODES\r"),
+        (13_000, b"\x03DISCONNECT\r"),
+        (18_000, b"DISPLAY\r"),
+        (20_000, b"C G9TNT-1\r"),
+        (26_000, b"USERS\r"),
+        (30_000, b"\x03D\r"),
+    ];
+    let (mut buf_a, mut buf_b) = ([0u8; 64], [0u8; 64]);
+    let (mut next, mut steps, mut peer_at) = (0, 0u64, 0);
+    let mut seen = Vec::new();
+    while a.cycles() < seconds * 1000 * per_ms {
+        let now = a.cycles();
+        if let Some(&(ms, line)) = script.get(next).filter(|(ms, _)| now >= ms * per_ms) {
+            let _ = ms;
+            assert_eq!(a.push_console(line), b.push_console(line));
+            next += 1;
+        }
+        let x = r.next();
+        let step = match x % 20 {
+            0..=2 => 1,
+            3 => 2 + (x >> 8) % 40,
+            4 => 40_000 + (x >> 8) % 300_000,
+            _ => 1 + (x >> 8) % 8000,
+        };
+        a.run_reference(step);
+        b.run(step);
+        steps += 1;
+        let at = a.cycles();
+        assert_eq!(a.cycles(), b.cycles(), "seed {seed} step {steps} at {at}: cycles");
+        assert_eq!(a.pc(), b.pc(), "seed {seed} step {steps} at {at}: PC");
+        loop {
+            let (na, nb) = (a.read_console(&mut buf_a), b.read_console(&mut buf_b));
+            assert_eq!(buf_a[..na], buf_b[..nb], "seed {seed} step {steps} at {at}: console");
+            seen.extend_from_slice(&buf_a[..na]);
+            if na == 0 {
+                break;
+            }
+        }
+        loop {
+            let (fa, fb) = (a.pop_radio_frame(), b.pop_radio_frame());
+            assert_eq!(fa, fb, "seed {seed} step {steps} at {at}: radio frame");
+            let Some(f) = fa else { break };
+            let _ = peer.push_radio_frame(&f);
+        }
+        // the peer keeps up in 1 ms steps; what it sends reaches both
+        while peer_at < at {
+            peer.run(per_ms);
+            peer_at += per_ms;
+            while let Some(f) = peer.pop_radio_frame() {
+                assert_eq!(a.push_radio_frame(&f), b.push_radio_frame(&f));
+            }
+        }
+        while peer.read_console(&mut buf_a) > 0 {}
+        if steps % 64 == 0 {
+            assert_eq!(state(&a), state(&b), "seed {seed} step {steps} at {at}: state");
+            assert!(a.ram()[..] == b.ram()[..], "seed {seed} step {steps} at {at}: RAM");
+        }
+    }
+    assert_eq!(next, script.len());
+    // the script did what it says: two connects and two disconnects
+    let seen = alloc::string::String::from_utf8_lossy(&seen);
+    assert_eq!(seen.matches("*** CONNECTED to G9TNT-1").count(), 2, "seed {seed}: {seen}");
+    assert_eq!(seen.matches("*** DISCONNECTED").count(), 2, "seed {seed}: {seen}");
+    assert_eq!(state(&a), state(&b), "seed {seed}: final state");
+    assert!(a.ram()[..] == b.ram()[..], "seed {seed}: final RAM");
+}
+
+#[test]
+fn tapr_run_matches_the_reference() {
+    for seed in 1..=2 {
+        tapr_lockstep(seed, 34);
     }
 }

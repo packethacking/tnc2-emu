@@ -68,6 +68,10 @@ pub struct Channel {
     tx_int_disarmed: bool,
     /// Tx underrun/EOM latch is reset ("armed"): an underrun sends the CRC.
     eom_armed: bool,
+    /// The Tx CRC generator is preset to all ones and nothing has been
+    /// shifted out since: by "reset Tx CRC", or by sending a CRC, which
+    /// shifts ones in behind it (MAME z80sio).
+    crc_preset: bool,
     in_frame: bool,
     frame: Vec<u8>,
     /// Completed transmit frames (HDLC) waiting for the host.
@@ -109,6 +113,7 @@ impl Channel {
             tx_ip: false,
             tx_int_disarmed: false,
             eom_armed: false,
+            crc_preset: false,
             in_frame: false,
             frame: Vec::new(),
             tx_frames: VecDeque::new(),
@@ -136,6 +141,7 @@ impl Channel {
         self.tx_ip = false;
         self.tx_int_disarmed = false;
         self.eom_armed = false;
+        self.crc_preset = false;
         self.in_frame = false;
         self.frame.clear();
         self.ext_ip = false;
@@ -327,6 +333,7 @@ impl Channel {
         match v >> 6 {
             2 => {
                 // reset Tx CRC generator: a new frame starts
+                self.crc_preset = true;
                 self.in_frame = true;
                 self.frame.clear();
             }
@@ -463,12 +470,12 @@ impl Channel {
                     self.in_frame = false;
                     self.frame.clear();
                 } else {
-                    if !self.in_frame && self.shifter == Shifter::Idle && self.eom_armed {
-                        // A character after flags, with the EOM latch
-                        // reset, opens a frame even without a "reset Tx
-                        // CRC": the CRC generator starts afresh after the
-                        // flag. TAPR's firmware relies on this (see
-                        // docs/hardware.md).
+                    if !self.in_frame && self.shifter == Shifter::Idle && self.eom_armed && self.crc_preset {
+                        // A character after the flag that follows a CRC,
+                        // with the EOM latch reset, opens a frame without
+                        // a "reset Tx CRC": sending the CRC left the
+                        // generator preset. TAPR's firmware relies on this
+                        // (see docs/hardware.md).
                         self.in_frame = true;
                         self.frame.clear();
                     }
@@ -477,6 +484,7 @@ impl Channel {
                     }
                 }
                 self.shifter = Shifter::Data;
+                self.crc_preset = false;
                 self.tx_buffer_emptied();
             } else {
                 match self.shifter {
@@ -505,7 +513,9 @@ impl Channel {
                     }
                     Shifter::Crc(n) => {
                         if n <= 1 {
-                            // CRC done, closing flag loaded
+                            // CRC done, closing flag loaded; the generator
+                            // is left preset
+                            self.crc_preset = true;
                             self.shifter = Shifter::Idle;
                             self.tx_int_disarmed = false;
                             self.tx_buffer_emptied();
@@ -647,7 +657,7 @@ pub struct Sio {
     /// cleared by RETI (or WR0A "return from interrupt"). While a level is
     /// under service the SIO asks for no interrupt at that level or below
     /// (UM0081, "Interrupt Daisy Chain").
-    ius: u8,
+    pub(crate) ius: u8,
 }
 
 /// Daisy chain level of a pending source, 0 the highest: channel A
@@ -920,6 +930,21 @@ mod tests {
         assert!(s.int_active(), "still pending after RETI: asks again");
         s.write(3, 0x10, 0, &mut d);
         assert!(!s.int_active());
+    }
+
+    /// WR0A command 7, return from interrupt, ends the highest level under
+    /// service as RETI does. On channel B it is not a command.
+    #[test]
+    fn wr0a_return_from_interrupt() {
+        let mut d = Diags::new();
+        let mut s = Sio::new(100, 100);
+        s.ius = 0b10_0100; // B ext and A ext under service
+        s.write(3, 0x38, 0, &mut d);
+        assert_eq!(s.ius, 0b10_0100);
+        s.write(1, 0x38, 0, &mut d);
+        assert_eq!(s.ius, 0b10_0000);
+        s.write(1, 0x38, 0, &mut d);
+        assert_eq!(s.ius, 0);
     }
 
     /// TAPR's transmit: TXDELAY as characters clocked out under send break
