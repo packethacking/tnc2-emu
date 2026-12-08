@@ -1,8 +1,10 @@
-# What TheNet X1J expects from the TNC-2 hardware
+# The TNC-2 hardware as the firmware sees it
 
 Notes from disassembling TheNet X1J release 2 (THENET1.X1J and THENET2.X1J)
-and from the documentation in the distribution archive. Addresses are in
-the firmware unless marked as RAM.
+and from the documentation in its distribution archive, and from running
+the TAPR TNC-2 firmware release 1.1.9 (rom/TAPR119.256). Addresses are in
+the TheNet firmware unless marked as RAM or TAPR. The last section covers
+what the TAPR firmware needs on top.
 
 ## Memory map
 
@@ -30,22 +32,28 @@ the command interpreter (the "switch").
 
 ## I/O ports
 
-Only these are used:
+The SIO's chip enable is address line A5, its C/D select A0 and its B/A
+select A1, with no other decoding: the SIO answers at every port with A5
+low. Source: the MFJ-1270 schematic (MFJ's licensed TNC-2), sheet 2, where
+A0, A1 and A5 go straight to SIO pins 33, 34 and 35 and /IORQ to pin 36,
+as annotated by WB4KDI (https://www.qsl.net/w/wb4kdi/PacketRadio.html).
+The original TAPR schematic has not been checked. The board's only other
+decoder (a 74HCT139) is gated by /MREQ and selects the EPROM and RAM.
 
 | Port | Device |
 |------|--------|
-| 0x00 | SIO channel A data (radio, HDLC) |
-| 0x01 | SIO channel A control |
-| 0x02 | SIO channel B data (RS232, async) |
-| 0x03 | SIO channel B control |
+| A5 low | SIO: bit 0 C/D, bit 1 B/A |
 | 0x20 | ADC0844 on the optional deviation / S meter board |
 
-Port address bit 0 is the SIO C/D select and bit 1 the B/A select. The
-earlier scan's hits at 0x0B, 0x18 and 0x28 are data being disassembled as
-code. There is no CTC and no PIO. The ADC is written with a channel
-command (0x04, 0x05) when a frame starts or ends and read in the end of
-frame handler; the emulator returns 0 (board not fitted), which only
-affects the deviation and S meter columns of MHEARD.
+TheNet uses ports 0x00 to 0x03 (channel A data, A control, B data, B
+control); TAPR uses 0xDC to 0xDF, the same registers. The earlier scan's
+hits at 0x0B, 0x18 and 0x28 are data being disassembled as code. There is
+no CTC and no PIO. The ADC board has to decode its own select (A5 high
+with /IORQ); how it does is not documented here. TheNet writes it a
+channel command (0x04, 0x05) when a frame starts or ends and reads it in
+the end of frame handler; the emulator returns 0 (board not fitted), which
+only affects the deviation and S meter columns of MHEARD. TAPR does not
+touch it.
 
 ## Interrupts
 
@@ -63,6 +71,18 @@ and base vector 0 (WR2B = 0), so the vector is (code << 1):
 | 5 | A external/status | 0x0633 |
 | 6 | A receive character | 0x069C |
 | 7 | A special receive | 0x06CE |
+
+The SIO is a daisy chained Z80 peripheral. Acknowledging an interrupt puts
+its level under service, and the SIO then asks for no interrupt at that
+level or below until it sees the RETI opcode on the bus (or WR0A "return
+from interrupt"), even if the source is still pending and the CPU has
+interrupts enabled. The levels, highest first, are channel A receive,
+transmit, external/status, then the same for channel B (UM0081). TheNet
+keeps interrupts disabled until the EI; RETI that ends each handler, so it
+never notices. TAPR re-enables them near the top of its handlers, before
+resetting the source (its channel B ext/status handler at TAPR 0x39F8 does
+EI straight after reading RR0); without the under service latch it
+re-enters itself until the stack runs over.
 
 ## Time base
 
@@ -110,7 +130,13 @@ Transmit (handler 0x05C2, state byte in RAM 0x8227):
   are not modelled in the transmit timing.
 
 The emulator treats every byte written between "reset Tx CRC" and the
-underrun as the frame, and sends it out as one KISS frame.
+underrun as the frame, and sends it out as one KISS frame. A CRC with no
+data before it is not sent at all.
+
+RTSA keys the radio. TheNet sets and drops RTS and Tx enable together, but
+TAPR leaves the transmitter enabled (sending flags to an unkeyed radio)
+and switches RTS alone, so the emulator treats the channel as transmitting
+only while RTS is set.
 
 Receive (handlers 0x069C and 0x06CE): the character handler stores every
 byte one character late, so the last byte before end of frame (the first
@@ -164,3 +190,46 @@ The emulator patches callsign and alias from the command line, applies any
 --poke patches, and keeps the RAM in a file. If the patched ROM differs from
 the one the RAM file was saved with, the RAM is discarded and the node cold
 starts, so new settings take effect.
+
+## What the TAPR firmware adds
+
+TAPR TNC-2 release 1.1.9 (rom/TAPR119.256, a 27256 image) runs on the same
+board model with these differences from TheNet. They are worked out from
+running it; the image has not been disassembled in full.
+
+- One 32 KB image, no bank switching. The emulator puts it in both halves,
+  so DTRA does not matter (TAPR sets it). On the MFJ-1270 schematic DTRA
+  goes only to the modem disconnect header; TheNet's bank switch is a
+  modification (BANKSWIT.TXT).
+- The SIO at ports 0xDC to 0xDF (see I/O ports).
+- Interrupt mode 2 with I = 0xFF; the eight vectors are copied from TAPR
+  0x4F75 to RAM 0xFF00. Its handlers re-enable interrupts early, which
+  needs the SIO's interrupt under service latch (see Interrupts).
+- The same 600 Hz time base on SYNCB.
+- RAM is checked at power on; with no valid settings it prints "bbRAM
+  loaded with defaults" and loads them. The settings then survive a power
+  cycle in the battery backed RAM, as TheNet's do.
+- Transmit, channel A:
+  - TXDELAY is timed by writing one character per character time with WR5
+    "send break" set (WR5 = 0xFB). Break holds the line at space, so none
+    of them reaches the air; the emulator times them and drops them.
+  - It then clears break, issues "reset Tx CRC" and "reset Tx
+    underrun/EOM latch" with nothing to send, so the SIO sends an empty
+    CRC and a flag (no frame).
+  - From the next Tx buffer empty interrupt it writes the first byte of the
+    frame and resets the EOM latch, without another "reset Tx CRC", and
+    ends the frame by underrun as TheNet does. The firmware works on real
+    TNC-2s, so the CRC generator must start afresh after the flag: the
+    emulator opens a frame on the first character written after flags with
+    the EOM latch reset. This is inferred from the firmware, not from the
+    SIO documentation.
+  - Padding characters after the CRC go out with the EOM latch set, as with
+    TheNet, and form no frame.
+- Receive, channel A: the special receive handler (TAPR 0x279D) accepts a
+  frame only with end of frame, CRC good, residue 011, and DCD (RR0A bit 3)
+  seen up at the last external/status interrupt, so the DCD the emulator
+  raises around each received frame matters here too.
+- The RS232 port: AWLEN 7 and PARITY even are the defaults. The emulator
+  passes characters through as bytes and does not model character length
+  or parity; the firmware sends 7 bit ASCII.
+- The optional Dallas "Smartwatch" clock is not fitted.
