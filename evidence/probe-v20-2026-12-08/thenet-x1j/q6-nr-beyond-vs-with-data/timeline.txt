@@ -1,0 +1,57 @@
+probe q6-nr-beyond-vs-with-data on thenet-x1j
+script callsign G9PRB; TNC callsign G9TNT-1 (TNET)
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.540 CON< "\r\nTheNet X-1J2 G9TNT-1\r\n"
+    0.570 CON< "By DF2AU/DC4OX/G8KBB\r\n"
+    1.000 KEY> "<1b>"
+    1.020 CON< "* "
+    1.020 KEY> "C\r"
+    1.030 CON< "C\r\n\r\nCONNECTED to G9TNT-1\r\n"
+    1.070 CON< "<07>"
+    1.550 KEY> "PARMS\r"
+    1.560 CON< "PARMS\r\n"
+    1.870 CON< "TNET:G9TNT-1}  100 10 10 255 7 5 1800 10 300 2 6 180 4 4 900 64 10 5 2 10\r\n100 18000 0 1 2 1\r\n"
+    3.550 ---- setup done
+    3.550 PRB> G9PRB>G9TNT-1 <SABM C P>
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 3f
+    4.290 TNC> G9TNT-1>G9PRB <UA R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 73
+    5.290 PRB> G9PRB>G9TNT-1 <I ns=0 nr=0 C> pid=f0 len=2 "?\r"
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 00 f0 3f 0d
+    7.060 TNC> G9TNT-1>G9PRB <I ns=0 nr=1 C> pid=f0 len=150 "TNET:G9TNT-1} Invalid Command - Choose from :\rConnect CQ Bye Help Info Nodes Routes Talk Stats Host BBS DXcluster MHeard \rUsers Quit IProute ARP Adc \r"
+                8e 72 a0 a4 84 40 e0 8e 72 a8 9c a8 40 63 20 f0 54 4e 45 54 3a 47 39 54 4e 54 2d 31 7d 20 49 6e 76 61 6c 69 64 20 43 6f 6d 6d 61 6e 64 20 2d 20 43 68 6f 6f 73 65 20 66 72 6f 6d 20 3a 0d 43 6f 6e 6e 65 63 74 20 43 51 20 42 79 65 20 48 65 6c 70 20 49 6e 66 6f 20 4e 6f 64 65 73 20 52 6f 75 74 65 73 20 54 61 6c 6b 20 53 74 61 74 73 20 48 6f 73 74 20 42 42 53 20 44 58 63 6c 75 73 74 65 72 20 4d 48 65 61 72 64 20 0d 55 73 65 72 73 20 51 75 69 74 20 49 50 72 6f 75 74 65 20 41 52 50 20 41 64 63 20 0d
+    8.060 ---- TNC has sent N(S) 0 to 0; script sends RR with N(R)=3
+    8.060 PRB> G9PRB>G9TNT-1 <RR nr=3 R>
+                8e 72 a8 9c a8 40 62 8e 72 a0 a4 84 40 e1 61
+    8.060 ---- script now stays silent
+    8.720 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   16.651 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   25.052 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   32.293 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   39.273 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   45.794 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   52.385 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   60.805 TNC> G9TNT-1>G9PRB <FRMR R> info=61 32 08 rejected ctl 61 (RR nr=3) V(S)=1 CR=1 V(R)=1 W=0 X=0 Y=0 Z=1
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 87 61 32 08
+   60.975 TNC> G9TNT-1>NODES <UI C> pid=cf len=7 "<ff>TNET  "
+                9c 9e 88 8a a6 40 e0 8e 72 a8 9c a8 40 63 03 cf ff 54 4e 45 54 20 20
+  100.809 ---- script polls: is the link still up?
+  100.809 PRB> G9PRB>G9TNT-1 <RR nr=0 C P>
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 11
+  102.049 TNC> G9TNT-1>G9PRB <DM R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 1f
+  110.810 ---- console: what state does the TNC think the link is in?
+  110.810 KEY> "LINKS\r"
+  110.820 CON< "LINKS\r\n"
+  110.930 CON< "TNET:G9TNT-1} Links:\r\n"

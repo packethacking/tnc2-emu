@@ -1,0 +1,36 @@
+probe q4-lost-ua-answering-nodata on thenet-x1j
+script callsign G9PRB; TNC callsign G9TNT-1 (TNET)
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.540 CON< "\r\nTheNet X-1J2 G9TNT-1\r\n"
+    0.570 CON< "By DF2AU/DC4OX/G8KBB\r\n"
+    1.000 KEY> "<1b>"
+    1.020 CON< "* "
+    1.020 KEY> "C\r"
+    1.030 CON< "C\r\n\r\nCONNECTED to G9TNT-1\r\n"
+    1.070 CON< "<07>"
+    1.550 KEY> "PARMS\r"
+    1.560 CON< "PARMS\r\n"
+    1.870 CON< "TNET:G9TNT-1}  100 10 10 255 7 5 1800 10 300 2 6 180 4 4 900 64 10 5 2 10\r\n100 18000 0 1 2 1\r\n"
+    3.550 ---- setup done
+    3.550 PRB> G9PRB>G9TNT-1 <SABM C P>
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 3f
+    4.290 TNC> G9TNT-1>G9PRB <UA R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 73
+    4.290 ---- script ignores the UA
+    9.290 PRB> G9PRB>G9TNT-1 <SABM C P>
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 3f
+    9.830 TNC> G9TNT-1>G9PRB <UA R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 73
+   14.831 ---- read the TNC's V(R)
+   14.831 PRB> G9PRB>G9TNT-1 <RR nr=0 C P>
+                8e 72 a8 9c a8 40 e2 8e 72 a0 a4 84 40 61 11
+   15.481 TNC> G9TNT-1>G9PRB <RR nr=0 R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 e3 11
+   18.481 ---- console: what state does the TNC think the link is in?
+   18.481 KEY> "LINKS\r"
+   18.491 CON< "LINKS\r\n"
+   18.641 CON< "TNET:G9TNT-1} Links:\r\nG9TNT-1 G9PRB  4 0 0 \r\n"

@@ -1,0 +1,7 @@
+PASS tapr sabme-idle-p1: got ['G9TAP>G9PRB <DM R F>']
+PASS tapr xid-connected-p1: got ['G9TAP>G9PRB <RR nr=0 C P>', 'G9TAP>G9PRB <REJ nr=0 R F>', 'G9TAP>G9PRB <RR nr=0 C P>', 'G9TAP>G9PRB <RR nr=0 C P>']
+PASS tapr i-disconnected-p1: got ['G9TAP>G9PRB <DM R F> info=f0 7a 0d']
+PASS thenet sabme-idle-p1: got []
+PASS thenet xid-connected-p1: got ['G9TNT-1>G9PRB <FRMR R F> info=bf 00 03', 'G9TNT-1>G9PRB <FRMR R F> info=bf 00 03']
+PASS thenet i-disconnected-p1: got ['G9TNT-1>G9PRB <DM R F>']
+logs in evidence/probe-v20-2026-12-08/kiss-tcp-crosscheck

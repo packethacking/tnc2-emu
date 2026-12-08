@@ -1,0 +1,27 @@
+probe q7-disc-while-awaiting-ua on thenet-x1j
+script callsign G9PRB; TNC callsign G9TNT-1 (TNET)
+times are emulated seconds since power on. TNC> a frame the TNC sent, stamped when it had
+finished on air (1200 bit/s, after its TXDELAY and channel access); PRB> a frame the script
+sent, stamped when handed to the radio (it then takes its own air time to arrive); KEY> typed
+on the TNC's console; CON< console output, a line at a time (console.txt has the raw bytes)
+
+    0.540 CON< "\r\nTheNet X-1J2 G9TNT-1\r\n"
+    0.570 CON< "By DF2AU/DC4OX/G8KBB\r\n"
+    1.000 KEY> "<1b>"
+    1.020 CON< "* "
+    1.020 KEY> "C\r"
+    1.030 CON< "C\r\n\r\nCONNECTED to G9TNT-1\r\n"
+    1.070 CON< "<07>"
+    1.550 KEY> "PARMS\r"
+    1.560 CON< "PARMS\r\n"
+    1.870 CON< "TNET:G9TNT-1}  100 10 10 255 7 5 1800 10 300 2 6 180 4 4 900 64 10 5 2 10\r\n100 18000 0 1 2 1\r\n"
+    3.550 ---- setup done
+    3.550 KEY> "C G9PRB\r"
+    3.560 CON< "C G9PRB\r\n"
+    4.180 TNC> G9TNT-14>G9PRB <SABM C P>
+                8e 72 a0 a4 84 40 e0 8e 72 a8 9c a8 40 7d 3f
+    4.480 PRB> G9PRB>G9TNT-14 <DISC C P>
+                8e 72 a8 9c a8 40 fc 8e 72 a0 a4 84 40 61 53
+    4.650 CON< "TNET:G9TNT-1} Busy from G9PRB\r\n"
+    5.140 TNC> G9TNT-14>G9PRB <DM R F>
+                8e 72 a0 a4 84 40 60 8e 72 a8 9c a8 40 fd 1f

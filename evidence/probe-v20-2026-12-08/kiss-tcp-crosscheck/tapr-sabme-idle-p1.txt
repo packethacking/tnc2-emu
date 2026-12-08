@@ -1,0 +1,27 @@
+   0.163 CON< b'|J\r\n\r\n\r\nb'
+   0.183 CON< b'bRAM loaded with '
+   0.203 CON< b'defaults\x07\r\n  '
+   0.223 CON< b'|A\r\n\r\n\r\nTucson Ama'
+   0.243 CON< b'teur Packet Radio T'
+   0.264 CON< b'NC-2\r\nAX.25 Level 2 '
+   0.284 CON< b'Version 2.0 + BLP H'
+   0.304 CON< b'ost Mode 1.0\r\nReleas'
+   0.324 CON< b'e 1.1.9 12/26/94 - '
+   0.344 CON< b'32K RAM\r\nChecksum '
+   0.686 CON< b'$2D\r\ncmd:'
+   2.114 KEY> '\r'
+   2.134 CON< b'\r\n'
+   2.175 CON< b'cmd:'
+   2.215 KEY> 'MYCALL G9TAP\r'
+   2.235 CON< b'MY'
+   2.255 CON< b'CA'
+   2.275 CON< b'LL'
+   2.296 CON< b' G'
+   2.316 CON< b'9T'
+   2.336 CON< b'AP'
+   2.356 CON< b'\r\nMYCALL  '
+   2.376 CON< b' was NOCALL\r\ncmd:'
+   2.919 ---- setup done
+   2.919 PRB> G9PRB>G9TAP <SABME C P>
+   4.348 TNC> G9TAP>G9PRB <DM R F>
+---- PASS tapr sabme-idle-p1: got ['G9TAP>G9PRB <DM R F>']
