@@ -16,6 +16,8 @@ use tnc2_core::{Board, BoardConfig, CONSOLE_RX_QUEUE, NodeConfig, Poke, ax25, ki
 struct Config {
     rom1: String,
     rom2: String,
+    /// One image in both halves (--rom): not TheNet, so no config block.
+    single_rom: bool,
     call: Option<String>,
     alias: Option<String>,
     pokes: Vec<(usize, Vec<u8>)>,
@@ -87,6 +89,7 @@ fn parse_args() -> Config {
     let mut c = Config {
         rom1: env("TNC2_ROM").or_else(|| env("TNC2_ROM1")).unwrap_or_else(|| "rom/THENET1.X1J".into()),
         rom2: env("TNC2_ROM").or_else(|| env("TNC2_ROM2")).unwrap_or_else(|| "rom/THENET2.X1J".into()),
+        single_rom: env("TNC2_ROM").is_some(),
         call: env("TNC2_CALL"),
         alias: env("TNC2_ALIAS"),
         pokes: env("TNC2_POKE")
@@ -116,6 +119,7 @@ fn parse_args() -> Config {
             "--rom" => {
                 c.rom1 = val();
                 c.rom2 = c.rom1.clone();
+                c.single_rom = true;
             }
             "--call" => c.call = Some(val()),
             "--alias" => c.alias = Some(val()),
@@ -137,6 +141,10 @@ fn parse_args() -> Config {
             "--no-debug" => c.debug = false,
             _ => usage(),
         }
+    }
+    if c.single_rom && (c.call.is_some() || c.alias.is_some()) {
+        eprintln!("--call and --alias patch TheNet ROMs and cannot be used with --rom");
+        std::process::exit(2)
     }
     c
 }

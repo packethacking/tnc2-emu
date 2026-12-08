@@ -218,11 +218,13 @@ running it; the image has not been disassembled in full.
     CRC and a flag (no frame).
   - From the next Tx buffer empty interrupt it writes the first byte of the
     frame and resets the EOM latch, without another "reset Tx CRC", and
-    ends the frame by underrun as TheNet does. The firmware works on real
-    TNC-2s, so the CRC generator must start afresh after the flag: the
-    emulator opens a frame on the first character written after flags with
-    the EOM latch reset. This is inferred from the firmware, not from the
-    SIO documentation.
+    ends the frame by underrun as TheNet does. That frame still gets a
+    good FCS because sending a CRC leaves the generator preset to all ones:
+    MAME's z80sio shifts ones into the Tx CRC register as the CRC goes out
+    in SDLC mode. This is why TAPR sends the empty CRC first. The emulator
+    opens a frame on the first character after a reset Tx CRC or after a
+    CRC, with the EOM latch reset; flags after Tx enable or after an
+    underrun with the latch set do not preset the generator.
   - Padding characters after the CRC go out with the EOM latch set, as with
     TheNet, and form no frame.
 - Receive, channel A: the special receive handler (TAPR 0x279D) accepts a
